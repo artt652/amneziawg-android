@@ -21,6 +21,8 @@ import (
 	"unsafe"
 
 	"github.com/amnezia-vpn/amneziawg-go/v3/conn"
+
+	"github.com/amnezia-vpn/amneziawg-android/obfs"
 	"github.com/amnezia-vpn/amneziawg-go/v3/device"
 	"github.com/amnezia-vpn/amneziawg-go/v3/ipc"
 	"github.com/amnezia-vpn/amneziawg-go/v3/tun"
@@ -88,7 +90,18 @@ func awgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
 	}
 
 	logger.Verbosef("Attaching to interface %v", name)
-	device := device.NewDevice(tun, conn.NewStdNetBind(), logger)
+
+	// obfuscator_* lines belong to the wg-obfuscator layer, not to UAPI.
+	settings, obfsCfg, err := obfs.ExtractSettings(settings)
+	if err != nil {
+		unix.Close(int(tunFd))
+		logger.Errorf("wg-obfuscator settings: %v", err)
+		return -1
+	}
+	if obfsCfg.Enabled() {
+		logger.Verbosef("wg-obfuscator enabled (%v)", obfsCfg)
+	}
+	device := device.NewDevice(tun, obfs.NewBind(conn.NewStdNetBind(), obfsCfg), logger)
 
 	err = device.IpcSet(settings)
 	if err != nil {

@@ -20,6 +20,8 @@ android {
     namespace = pkg
     defaultConfig {
         applicationId = pkg
+        // Separate id so this build installs next to the official AmneziaWG app.
+        applicationIdSuffix = ".obfs"
         targetSdk = 36
         versionCode = providers.gradleProperty("amneziawgVersionCode").get().toInt()
         versionName = providers.gradleProperty("amneziawgVersionName").get()

@@ -1,0 +1,73 @@
+name: AmneziaWG Obfs APK
+
+# Builds a signed release APK of the wg-obfuscator fork.
+# Secrets: ANDROID_KEYSTORE_BASE64 (base64 of the .jks), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS.
+# Without them a debug-signed APK is produced instead.
+
+on:
+  push:
+    tags: ["v*-obfs*"]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and CMake
+        run: sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "build-tools;36.0.0"
+
+      - name: Go unit tests (obfs)
+        working-directory: tunnel/tools/libwg-go
+        run: go test ./obfs
+
+      - name: Java unit tests (obfuscator config)
+        # Upstream BadConfigExceptionTest has two pre-existing failures, run ours only.
+        run: ./gradlew --no-daemon :tunnel:testReleaseUnitTest --tests '*ObfuscatorConfigTest*'
+
+      - name: Build
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          IN=$(ls ui/build/outputs/apk/release/*-unsigned.apk | head -1)
+          "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.jks
+            "$BT/apksigner" sign --ks release.jks --ks-key-alias "$KEY_ALIAS" \
+              --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
+              --out amneziawg-obfs.apk aligned.apk
+            rm -f release.jks
+          else
+            keytool -genkeypair -keystore debug.jks -alias debug -keyalg RSA -keysize 2048 \
+              -validity 1000 -storepass android -keypass android -dname "CN=debug"
+            "$BT/apksigner" sign --ks debug.jks --ks-pass pass:android --out amneziawg-obfs.apk aligned.apk
+          fi
+          "$BT/apksigner" verify amneziawg-obfs.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amneziawg-obfs-apk
+          path: amneziawg-obfs.apk
+
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: amneziawg-obfs.apk

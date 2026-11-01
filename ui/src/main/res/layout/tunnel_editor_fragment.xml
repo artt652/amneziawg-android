@@ -785,12 +785,98 @@
                                 android:id="@+id/disable_cookies_text"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:imeOptions="actionDone"
+                                android:imeOptions="actionNext"
                                 android:inputType="textNoSuggestions"
                                 android:nextFocusUp="@id/random_trailers_text"
+                                android:nextFocusDown="@id/obfuscator_key_text"
+                                android:nextFocusForward="@id/obfuscator_key_text"
+                                android:text="@={config.interface.disableCookies}" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:id="@+id/obfuscator_title"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginTop="16dp"
+                            android:layout_marginEnd="4dp"
+                            android:text="@string/obfuscator_section"
+                            android:textAppearance="?attr/textAppearanceTitleSmall"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@+id/disable_cookies_layout" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/obfuscator_key_layout"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_margin="4dp"
+                            android:hint="@string/obfuscator_key"
+                            app:endIconMode="password_toggle"
+                            app:helperText="@string/obfuscator_key_hint"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@+id/obfuscator_title">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/obfuscator_key_text"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:imeOptions="actionNext"
+                                android:inputType="textPassword|textNoSuggestions"
+                                android:nextFocusUp="@id/disable_cookies_text"
+                                android:nextFocusDown="@id/obfuscator_masking_text"
+                                android:nextFocusForward="@id/obfuscator_masking_text"
+                                android:text="@={config.interface.obfuscatorKey}" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/obfuscator_masking_layout"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_margin="4dp"
+                            android:hint="@string/obfuscator_masking"
+                            app:helperText="@string/obfuscator_masking_hint"
+                            app:layout_constraintEnd_toStartOf="@+id/obfuscator_max_dummy_layout"
+                            app:layout_constraintHorizontal_weight="0.6"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toBottomOf="@+id/obfuscator_key_layout">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/obfuscator_masking_text"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:imeOptions="actionNext"
+                                android:inputType="textCapCharacters|textNoSuggestions"
+                                android:nextFocusUp="@id/obfuscator_key_text"
+                                android:nextFocusDown="@id/obfuscator_max_dummy_text"
+                                android:nextFocusForward="@id/obfuscator_max_dummy_text"
+                                android:text="@={config.interface.obfuscatorMasking}" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/obfuscator_max_dummy_layout"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_margin="4dp"
+                            android:hint="@string/obfuscator_max_dummy"
+                            app:helperText="@string/obfuscator_max_dummy_hint"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintHorizontal_weight="0.4"
+                            app:layout_constraintStart_toEndOf="@+id/obfuscator_masking_layout"
+                            app:layout_constraintTop_toBottomOf="@+id/obfuscator_key_layout">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/obfuscator_max_dummy_text"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:imeOptions="actionDone"
+                                android:inputType="number"
+                                android:nextFocusUp="@id/obfuscator_masking_text"
                                 android:nextFocusDown="@id/set_excluded_applications"
                                 android:nextFocusForward="@id/set_excluded_applications"
-                                android:text="@={config.interface.disableCookies}" />
+                                android:text="@={config.interface.obfuscatorMaxDummy}" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.button.MaterialButton
@@ -799,7 +885,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_margin="4dp"
-                            android:nextFocusUp="@id/disable_cookies_text"
+                            android:nextFocusUp="@id/obfuscator_max_dummy_text"
                             android:nextFocusDown="@id/peers_layout"
                             android:nextFocusForward="@id/peers_layout"
                             android:onClick="@{fragment::onRequestSetExcludedIncludedApplications}"
@@ -808,7 +894,7 @@
                             app:layout_constraintBottom_toBottomOf="parent"
                             app:layout_constraintEnd_toEndOf="parent"
                             app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@id/disable_cookies_layout"
+                            app:layout_constraintTop_toBottomOf="@id/obfuscator_masking_layout"
                             app:rippleColor="?attr/colorSecondary"
                             tools:text="4 excluded applications" />
                     </androidx.constraintlayout.widget.ConstraintLayout>

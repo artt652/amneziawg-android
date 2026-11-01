@@ -124,6 +124,12 @@ object ErrorMessages {
             return resources.getString(R.string.bad_config_explanation_positive_number)
         } else if (bce.location == BadConfigException.Location.PERSISTENT_KEEPALIVE) {
             return resources.getString(R.string.bad_config_explanation_pka)
+        } else if (bce.location == BadConfigException.Location.OBFUSCATOR_KEY) {
+            return resources.getString(R.string.bad_config_explanation_obfuscator_key)
+        } else if (bce.location == BadConfigException.Location.OBFUSCATOR_MASKING) {
+            return resources.getString(R.string.bad_config_explanation_obfuscator_masking)
+        } else if (bce.location == BadConfigException.Location.OBFUSCATOR_MAX_DUMMY) {
+            return resources.getString(R.string.bad_config_explanation_obfuscator_max_dummy)
         }
         return ""
     }
