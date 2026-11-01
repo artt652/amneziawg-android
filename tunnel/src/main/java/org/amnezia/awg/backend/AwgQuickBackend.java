@@ -270,6 +270,9 @@ public final class AwgQuickBackend implements Backend {
     }
 
     private void setStateInternal(final Tunnel tunnel, @Nullable final Config config, final State state) throws Exception {
+        if (state == State.UP && config != null && config.getInterface().getObfuscatorKey().isPresent())
+            // The kernel module knows nothing about the wg-obfuscator protocol.
+            throw new IllegalStateException("wg-obfuscator works only with the userspace backend: disable the kernel module in Settings");
         Log.i(TAG, "Bringing tunnel " + tunnel.getName() + ' ' + state);
 
         Objects.requireNonNull(config, "Trying to set state up with a null config");

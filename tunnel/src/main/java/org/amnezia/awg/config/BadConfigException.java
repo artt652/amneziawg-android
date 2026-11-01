@@ -103,7 +103,10 @@ public class BadConfigException extends Exception {
         KEEPALIVE_TIMEOUT("KeepaliveTimeout"),
         MAX_HANDSHAKE_ATTEMPTS("MaxHandshakeAttempts"),
         RANDOM_TRAILERS("RandomTrailers"),
-        DISABLE_COOKIES("DisableCookies");
+        DISABLE_COOKIES("DisableCookies"),
+        OBFUSCATOR_KEY("ObfuscatorKey"),
+        OBFUSCATOR_MASKING("ObfuscatorMasking"),
+        OBFUSCATOR_MAX_DUMMY("ObfuscatorMaxDummy");
 
         private final String name;
 

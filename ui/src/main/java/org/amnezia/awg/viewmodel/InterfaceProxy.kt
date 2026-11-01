@@ -229,6 +229,27 @@ class InterfaceProxy : BaseObservable, Parcelable {
         }
 
     @get:Bindable
+    var obfuscatorKey: String = ""
+        set(value) {
+            field = value
+            notifyPropertyChanged(BR.obfuscatorKey)
+        }
+
+    @get:Bindable
+    var obfuscatorMasking: String = ""
+        set(value) {
+            field = value
+            notifyPropertyChanged(BR.obfuscatorMasking)
+        }
+
+    @get:Bindable
+    var obfuscatorMaxDummy: String = ""
+        set(value) {
+            field = value
+            notifyPropertyChanged(BR.obfuscatorMaxDummy)
+        }
+
+    @get:Bindable
     var privateKey: String = ""
         set(value) {
             field = value
@@ -276,6 +297,9 @@ class InterfaceProxy : BaseObservable, Parcelable {
         maxHandshakeAttempts = parcel.readString() ?: ""
         randomTrailers = parcel.readString() ?: ""
         disableCookies = parcel.readString() ?: ""
+        obfuscatorKey = parcel.readString() ?: ""
+        obfuscatorMasking = parcel.readString() ?: ""
+        obfuscatorMaxDummy = parcel.readString() ?: ""
         privateKey = parcel.readString() ?: ""
     }
 
@@ -312,6 +336,9 @@ class InterfaceProxy : BaseObservable, Parcelable {
         maxHandshakeAttempts = other.maxHandshakeAttempts.orElse("")
         randomTrailers = other.randomTrailers.orElse("")
         disableCookies = other.disableCookies.orElse("")
+        obfuscatorKey = other.obfuscatorKey.orElse("")
+        obfuscatorMasking = other.obfuscatorMasking.orElse("")
+        obfuscatorMaxDummy = other.obfuscatorMaxDummy.map { it.toString() }.orElse("")
         val keyPair = other.keyPair
         privateKey = keyPair.privateKey.toBase64()
     }
@@ -361,6 +388,9 @@ class InterfaceProxy : BaseObservable, Parcelable {
         if (maxHandshakeAttempts.isNotEmpty()) builder.parseMaxHandshakeAttempts(maxHandshakeAttempts)
         if (randomTrailers.isNotEmpty()) builder.parseRandomTrailers(randomTrailers)
         if (disableCookies.isNotEmpty()) builder.parseDisableCookies(disableCookies)
+        if (obfuscatorKey.isNotEmpty()) builder.parseObfuscatorKey(obfuscatorKey)
+        if (obfuscatorMasking.isNotEmpty()) builder.parseObfuscatorMasking(obfuscatorMasking)
+        if (obfuscatorMaxDummy.isNotEmpty()) builder.parseObfuscatorMaxDummy(obfuscatorMaxDummy)
         if (privateKey.isNotEmpty()) builder.parsePrivateKey(privateKey)
         return builder.build()
     }
@@ -397,6 +427,9 @@ class InterfaceProxy : BaseObservable, Parcelable {
         dest.writeString(maxHandshakeAttempts)
         dest.writeString(randomTrailers)
         dest.writeString(disableCookies)
+        dest.writeString(obfuscatorKey)
+        dest.writeString(obfuscatorMasking)
+        dest.writeString(obfuscatorMaxDummy)
         dest.writeString(privateKey)
     }
 

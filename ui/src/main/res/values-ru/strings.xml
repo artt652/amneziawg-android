@@ -272,4 +272,15 @@
     <string name="import_disclaimer">Убедитесь, что вы получили файл конфигурации в надёжном источнике.\n\nОфициальные сервисы Amnezia доступны только на сайте <a href="https://storage.googleapis.com/amnezia/amnezia.org">amnezia.org</a>\n</string>
     <string name="tunnel_status_connected">Подключено</string>
     <string name="tunnel_status_connecting">Подключение…</string>
+    <string name="obfuscator_section">wg-obfuscator</string>
+    <string name="obfuscator_key">Ключ обфускатора</string>
+    <string name="obfuscator_key_hint">Тот же ключ, что на сервере wg-obfuscator. Endpoint должен указывать на порт серверного обфускатора. Пусто — обфускация выключена.</string>
+    <string name="obfuscator_masking">Маскировка</string>
+    <string name="obfuscator_masking_hint">NONE или STUN</string>
+    <string name="obfuscator_max_dummy">Max dummy</string>
+    <string name="obfuscator_max_dummy_hint">0–1024, по умолчанию 4</string>
+    <string name="obfuscator_summary">%1$s, max-dummy %2$d</string>
+    <string name="bad_config_explanation_obfuscator_key">: 1–255 символов без # и =. Обфускация AmneziaWG (Jc, S1–S4, H1–H4, I1–I5) должна быть выключена, когда используется wg-obfuscator</string>
+    <string name="bad_config_explanation_obfuscator_masking">: NONE, STUN или AUTO</string>
+    <string name="bad_config_explanation_obfuscator_max_dummy">: число от 0 до 1024</string>
 </resources>

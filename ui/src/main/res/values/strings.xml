@@ -63,7 +63,7 @@
     <string name="allow_remote_control_intents_summary_on">External apps may toggle tunnels (advanced)</string>
     <string name="allow_remote_control_intents_title">Allow remote control apps</string>
     <string name="allowed_ips">Allowed IPs</string>
-    <string name="app_name" translatable="false">AmneziaWG</string>
+    <string name="app_name" translatable="false">AmneziaWG Obfs</string>
     <string name="bad_config_context">%1$s\'s %2$s</string>
     <string name="bad_config_context_top_level">%s</string>
     <string name="bad_config_error">%1$s in %2$s</string>
@@ -272,4 +272,15 @@
     <string name="import_disclaimer">Ensure that you obtained the configuration file from a trusted source.\n\nOfficial Amnezia services are available only at <a href="https://amnezia.org">amnezia.org</a>\n</string>
     <string name="tunnel_status_connected">Connected</string>
     <string name="tunnel_status_connecting">Connecting…</string>
+    <string name="obfuscator_section">wg-obfuscator</string>
+    <string name="obfuscator_key">Obfuscator key</string>
+    <string name="obfuscator_key_hint">Same key as on the wg-obfuscator server. Endpoint must point to the server obfuscator port. Leave empty to disable.</string>
+    <string name="obfuscator_masking">Masking</string>
+    <string name="obfuscator_masking_hint">NONE or STUN</string>
+    <string name="obfuscator_max_dummy">Max dummy</string>
+    <string name="obfuscator_max_dummy_hint">0–1024, default 4</string>
+    <string name="obfuscator_summary">%1$s, max-dummy %2$d</string>
+    <string name="bad_config_explanation_obfuscator_key">: 1–255 characters without # and =. AmneziaWG obfuscation (Jc, S1–S4, H1–H4, I1–I5) must be off when wg-obfuscator is used</string>
+    <string name="bad_config_explanation_obfuscator_masking">: NONE, STUN or AUTO</string>
+    <string name="bad_config_explanation_obfuscator_max_dummy">: a number from 0 to 1024</string>
 </resources>

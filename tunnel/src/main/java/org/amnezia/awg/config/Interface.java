@@ -71,6 +71,9 @@ public final class Interface {
     private final Optional<String> maxHandshakeAttempts;
     private final Optional<String> randomTrailers;
     private final Optional<String> disableCookies;
+    private final Optional<String> obfuscatorKey;
+    private final Optional<String> obfuscatorMasking;
+    private final Optional<Integer> obfuscatorMaxDummy;
 
     private Interface(final Builder builder) {
         // Defensively copy to ensure immutability even if the Builder is reused.
@@ -107,6 +110,9 @@ public final class Interface {
         maxHandshakeAttempts = builder.maxHandshakeAttempts;
         randomTrailers = builder.randomTrailers;
         disableCookies = builder.disableCookies;
+        obfuscatorKey = builder.obfuscatorKey;
+        obfuscatorMasking = builder.obfuscatorMasking;
+        obfuscatorMaxDummy = builder.obfuscatorMaxDummy;
     }
 
     /**
@@ -220,6 +226,15 @@ public final class Interface {
                 case "disablecookies":
                     builder.parseDisableCookies(attribute.getValue());
                     break;
+                case "obfuscatorkey":
+                    builder.parseObfuscatorKey(attribute.getValue());
+                    break;
+                case "obfuscatormasking":
+                    builder.parseObfuscatorMasking(attribute.getValue());
+                    break;
+                case "obfuscatormaxdummy":
+                    builder.parseObfuscatorMaxDummy(attribute.getValue());
+                    break;
                 default:
                     throw new BadConfigException(Section.INTERFACE, Location.TOP_LEVEL,
                             Reason.UNKNOWN_ATTRIBUTE, attribute.getKey());
@@ -265,7 +280,10 @@ public final class Interface {
                 && keepaliveTimeout.equals(other.keepaliveTimeout)
                 && maxHandshakeAttempts.equals(other.maxHandshakeAttempts)
                 && randomTrailers.equals(other.randomTrailers)
-                && disableCookies.equals(other.disableCookies);
+                && disableCookies.equals(other.disableCookies)
+                && obfuscatorKey.equals(other.obfuscatorKey)
+                && obfuscatorMasking.equals(other.obfuscatorMasking)
+                && obfuscatorMaxDummy.equals(other.obfuscatorMaxDummy);
     }
 
     /**
@@ -570,6 +588,34 @@ public final class Interface {
         return disableCookies;
     }
 
+    /**
+     * Returns the wg-obfuscator key. When set, every packet is obfuscated with the
+     * protocol of ClusterM/wg-obfuscator v1.6 and the peer must be a wg-obfuscator server.
+     *
+     * @return the obfuscator key, or {@code Optional.empty()} if obfuscation is off
+     */
+    public Optional<String> getObfuscatorKey() {
+        return obfuscatorKey;
+    }
+
+    /**
+     * Returns the wg-obfuscator masking mode: NONE or STUN.
+     *
+     * @return the masking mode, or {@code Optional.empty()} if not configured (NONE)
+     */
+    public Optional<String> getObfuscatorMasking() {
+        return obfuscatorMasking;
+    }
+
+    /**
+     * Returns the maximum number of dummy bytes added to data packets (0..1024).
+     *
+     * @return the value, or {@code Optional.empty()} for the default (4)
+     */
+    public Optional<Integer> getObfuscatorMaxDummy() {
+        return obfuscatorMaxDummy;
+    }
+
     @Override
     public int hashCode() {
         int hash = 1;
@@ -605,6 +651,9 @@ public final class Interface {
         hash = 31 * hash + maxHandshakeAttempts.hashCode();
         hash = 31 * hash + randomTrailers.hashCode();
         hash = 31 * hash + disableCookies.hashCode();
+        hash = 31 * hash + obfuscatorKey.hashCode();
+        hash = 31 * hash + obfuscatorMasking.hashCode();
+        hash = 31 * hash + obfuscatorMaxDummy.hashCode();
         return hash;
     }
 
@@ -669,6 +718,9 @@ public final class Interface {
         maxHandshakeAttempts.ifPresent(mha -> sb.append("MaxHandshakeAttempts = ").append(mha).append('\n'));
         randomTrailers.ifPresent(rt -> sb.append("RandomTrailers = ").append(rt).append('\n'));
         disableCookies.ifPresent(dc -> sb.append("DisableCookies = ").append(dc).append('\n'));
+        obfuscatorKey.ifPresent(ok -> sb.append("ObfuscatorKey = ").append(ok).append('\n'));
+        obfuscatorMasking.ifPresent(om -> sb.append("ObfuscatorMasking = ").append(om).append('\n'));
+        obfuscatorMaxDummy.ifPresent(od -> sb.append("ObfuscatorMaxDummy = ").append(od).append('\n'));
         sb.append("PrivateKey = ").append(keyPair.getPrivateKey().toBase64()).append('\n');
         return sb.toString();
     }
@@ -708,6 +760,10 @@ public final class Interface {
         maxHandshakeAttempts.ifPresent(mha -> sb.append("max_handshake_attempts=").append(mha).append('\n'));
         randomTrailers.ifPresent(rt -> sb.append("random_trailers=").append(toUapiBool(rt)).append('\n'));
         disableCookies.ifPresent(dc -> sb.append("disable_cookies=").append(toUapiBool(dc)).append('\n'));
+        // Consumed by libwg-go (obfs.ExtractSettings) before the UAPI string reaches amneziawg-go.
+        obfuscatorKey.ifPresent(ok -> sb.append("obfuscator_key=").append(ok).append('\n'));
+        obfuscatorMasking.ifPresent(om -> sb.append("obfuscator_masking=").append(om).append('\n'));
+        obfuscatorMaxDummy.ifPresent(od -> sb.append("obfuscator_max_dummy=").append(od).append('\n'));
         return sb.toString();
     }
 
@@ -799,6 +855,9 @@ public final class Interface {
         private Optional<String> randomTrailers = Optional.empty();
         // Defaults to not present.
         private Optional<String> disableCookies = Optional.empty();
+        private Optional<String> obfuscatorKey = Optional.empty();
+        private Optional<String> obfuscatorMasking = Optional.empty();
+        private Optional<Integer> obfuscatorMaxDummy = Optional.empty();
 
         public Builder addAddress(final InetNetwork address) {
             addresses.add(address);
@@ -836,6 +895,11 @@ public final class Interface {
                         Reason.MISSING_ATTRIBUTE, null);
             if (!includedApplications.isEmpty() && !excludedApplications.isEmpty())
                 throw new BadConfigException(Section.INTERFACE, Location.INCLUDED_APPLICATIONS,
+                        Reason.INVALID_KEY, null);
+            if (obfuscatorKey.isPresent() && usesAwgObfuscation())
+                // wg-obfuscator only recognizes standard WireGuard headers, so AmneziaWG
+                // obfuscation must be off when the wg-obfuscator protocol is used.
+                throw new BadConfigException(Section.INTERFACE, Location.OBFUSCATOR_KEY,
                         Reason.INVALID_KEY, null);
             return new Interface(this);
         }
@@ -1090,6 +1154,84 @@ public final class Interface {
 
         public Builder parseDisableCookies(final String disableCookies) throws BadConfigException {
             return setDisableCookies(disableCookies);
+        }
+
+        private static boolean isNeutral(final Optional<String> value, final String neutral) {
+            return value.map(v -> v.trim().equalsIgnoreCase(neutral)).orElse(true);
+        }
+
+        private static boolean isOff(final Optional<String> value) {
+            return value.map(v -> {
+                final String t = v.trim().toLowerCase(java.util.Locale.ROOT);
+                return t.equals("0") || t.equals("false") || t.equals("off") || t.equals("no");
+            }).orElse(true);
+        }
+
+        /** True when any AmneziaWG parameter changes packets on the wire. */
+        private boolean usesAwgObfuscation() {
+            return junkPacketCount.isPresent()
+                    || initPacketJunkSize.isPresent() || responsePacketJunkSize.isPresent()
+                    || cookieReplyPacketJunkSize.isPresent() || transportPacketJunkSize.isPresent()
+                    || !isNeutral(initPacketMagicHeader, "1") || !isNeutral(responsePacketMagicHeader, "2")
+                    || !isNeutral(underloadPacketMagicHeader, "3") || !isNeutral(transportPacketMagicHeader, "4")
+                    || specialJunkI1.isPresent() || specialJunkI2.isPresent() || specialJunkI3.isPresent()
+                    || specialJunkI4.isPresent() || specialJunkI5.isPresent()
+                    || headerProtectionKey.isPresent()
+                    || !isOff(contentPaddingAddition) || !isOff(randomTrailers);
+        }
+
+        public Builder parseObfuscatorKey(final String obfuscatorKey) throws BadConfigException {
+            return setObfuscatorKey(obfuscatorKey);
+        }
+
+        public Builder parseObfuscatorMasking(final String obfuscatorMasking) throws BadConfigException {
+            return setObfuscatorMasking(obfuscatorMasking);
+        }
+
+        public Builder parseObfuscatorMaxDummy(final String obfuscatorMaxDummy) throws BadConfigException {
+            try {
+                return setObfuscatorMaxDummy(Integer.parseInt(obfuscatorMaxDummy.trim()));
+            } catch (final NumberFormatException e) {
+                throw new BadConfigException(Section.INTERFACE, Location.OBFUSCATOR_MAX_DUMMY, obfuscatorMaxDummy, e);
+            }
+        }
+
+        public Builder setObfuscatorKey(final String obfuscatorKey) throws BadConfigException {
+            if (obfuscatorKey == null || obfuscatorKey.trim().isEmpty()) {
+                this.obfuscatorKey = Optional.empty();
+                return this;
+            }
+            final String key = obfuscatorKey.trim();
+            // Same limits as the wg-obfuscator config parser: 1..255 bytes, and
+            // '#' (comment) or '=' (separator) can never be part of a server key.
+            if (key.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 255
+                    || key.indexOf('#') >= 0 || key.indexOf('=') >= 0
+                    || key.indexOf('\n') >= 0 || key.indexOf('\r') >= 0)
+                throw new BadConfigException(Section.INTERFACE, Location.OBFUSCATOR_KEY,
+                        Reason.INVALID_VALUE, key);
+            this.obfuscatorKey = Optional.of(key);
+            return this;
+        }
+
+        public Builder setObfuscatorMasking(final String obfuscatorMasking) throws BadConfigException {
+            if (obfuscatorMasking == null || obfuscatorMasking.trim().isEmpty()) {
+                this.obfuscatorMasking = Optional.empty();
+                return this;
+            }
+            final String m = obfuscatorMasking.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!m.equals("NONE") && !m.equals("STUN") && !m.equals("AUTO"))
+                throw new BadConfigException(Section.INTERFACE, Location.OBFUSCATOR_MASKING,
+                        Reason.INVALID_VALUE, obfuscatorMasking);
+            this.obfuscatorMasking = Optional.of(m);
+            return this;
+        }
+
+        public Builder setObfuscatorMaxDummy(final int obfuscatorMaxDummy) throws BadConfigException {
+            if (obfuscatorMaxDummy < 0 || obfuscatorMaxDummy > 1024)
+                throw new BadConfigException(Section.INTERFACE, Location.OBFUSCATOR_MAX_DUMMY,
+                        Reason.INVALID_VALUE, String.valueOf(obfuscatorMaxDummy));
+            this.obfuscatorMaxDummy = Optional.of(obfuscatorMaxDummy);
+            return this;
         }
 
         public Builder parsePrivateKey(final String privateKey) throws BadConfigException {
