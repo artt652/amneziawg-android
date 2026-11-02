@@ -95,4 +95,50 @@ public class ObfuscatorConfigTest {
             assertEquals(BadConfigException.Location.OBFUSCATOR_KEY, expected.getLocation());
         }
     }
+
+    private static final String OBFS_MAIN = "[main]\n"
+            + "source-lport = 13255\n"
+            + "target = 91.1.2.3:17379\n"
+            + "key = jnD1j4zRQjv9\n"
+            + "masking = STUN\n"
+            + "verbose = INFO\n";
+
+    @Test
+    public void mergesObfuscatorSection() throws Exception {
+        final String wg = IFACE + "[Peer]\nPublicKey = vBN7qyUTb5lJtWYJ8LhbPio1Z4RcyBPGnqFBGn6O6Qg=\n"
+                + "AllowedIPs = 0.0.0.0/0\nEndpoint = 127.0.0.1:13255\n";
+        for (final String text : new String[]{wg + OBFS_MAIN, OBFS_MAIN + wg}) {
+            final Config c = parse(text);
+            assertEquals("jnD1j4zRQjv9", c.getInterface().getObfuscatorKey().get());
+            assertEquals("STUN", c.getInterface().getObfuscatorMasking().get());
+            assertEquals("91.1.2.3:17379", c.getPeers().get(0).getEndpoint().get().toString());
+        }
+    }
+
+    @Test
+    public void keepsRemoteEndpoint() throws Exception {
+        final Config c = parse(IFACE + PEER + OBFS_MAIN);
+        assertEquals("jnD1j4zRQjv9", c.getInterface().getObfuscatorKey().get());
+        assertEquals("203.0.113.5:17379", c.getPeers().get(0).getEndpoint().get().toString());
+    }
+
+    @Test
+    public void unknownSectionStillFails() throws Exception {
+        try {
+            parse(IFACE + PEER + "[Foo]\nbar = 1\n");
+            fail("unknown section must fail");
+        } catch (final BadConfigException e) {
+            assertEquals(BadConfigException.Reason.UNKNOWN_SECTION, e.getReason());
+        }
+    }
+
+    @Test
+    public void obfuscatorOnlyNeedsInterface() throws Exception {
+        try {
+            parse(OBFS_MAIN);
+            fail("a bare obfuscator config is not a tunnel");
+        } catch (final BadConfigException e) {
+            assertEquals(BadConfigException.Reason.MISSING_SECTION, e.getReason());
+        }
+    }
 }

@@ -28,6 +28,11 @@ PersistentKeepalive = 25
 
 Те же поля есть в редакторе туннеля, блок «wg-obfuscator».
 
+Можно импортировать (файлом или QR) и склейку из двух конфигов, которые выдаёт сервер:
+WireGuard-конфиг с `Endpoint = 127.0.0.1:13255` и конфиг обфускатора с секцией `[main]`
+(`source-lport`, `target`, `key`, `masking`). Приложение само перенесёт `key`, `masking`,
+`max-dummy` в поля Obfuscator* и заменит локальный Endpoint на `target` сервера.
+
 - `ObfuscatorKey` — тот же ключ, что `key` на сервере. 1–255 символов, без `#` и `=`.
 - `ObfuscatorMasking` — `STUN` работает с сервером в режиме `STUN` или `AUTO`; `NONE` — с `AUTO` или `NONE`.
 - `ObfuscatorMaxDummy` — сколько случайных байтов добавлять к пакетам данных (`max-dummy` на сервере
