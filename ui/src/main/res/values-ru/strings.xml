@@ -102,7 +102,7 @@
     <string name="bad_config_reason_missing_section">Несуществующий раздел</string>
     <string name="bad_config_reason_syntax_error">Синтаксическая ошибка</string>
     <string name="bad_config_reason_unknown_attribute">Неизвестный атрибут</string>
-    <string name="bad_config_reason_unknown_section">Неизвестный раздел</string>
+    <string name="bad_config_reason_unknown_section">Неизвестный раздел «%s»</string>
     <string name="bad_config_reason_value_out_of_range">Значение вне диапазона</string>
     <string name="bad_extension_error">Файл должен иметь формат .conf или .zip</string>
     <string name="error_no_qr_found">QR-код не найден на изображении</string>

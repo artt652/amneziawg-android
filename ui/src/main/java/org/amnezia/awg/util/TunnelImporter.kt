@@ -118,6 +118,10 @@ object TunnelImporter {
 
     suspend fun importTunnel(parentFragmentManager: FragmentManager, configText: String, messageCallback: (CharSequence) -> Unit) {
         val context = Application.get().applicationContext
+        // Diagnostics without secrets: section headers and the code points the text starts with.
+        Log.i(TAG, "QR import: ${configText.length} chars, starts with " +
+                configText.take(4).map { "U+%04X".format(it.code) } +
+                ", headers " + configText.lines().map { it.trim() }.filter { it.contains('[') })
         try {
             // Second QR of WireGuard Obfuscator Easy: only the wg-obfuscator settings.
             val obfuscator = Config.parseStandaloneObfuscator(configText)
