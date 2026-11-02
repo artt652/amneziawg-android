@@ -114,6 +114,9 @@ class TunnelListFragment : BaseFragment() {
                         AddTunnelsSheet.REQUEST_SCAN -> {
                             qrImportResultLauncher.launch(
                                 ScanOptions()
+                                    // Only QR codes: with all formats enabled a dense QR code on a
+                                    // screen is sometimes misread as a 1D barcode (random digits).
+                                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                                     .setOrientationLocked(false)
                                     .setBeepEnabled(false)
                                     .setPrompt(getString(R.string.qr_code_hint))

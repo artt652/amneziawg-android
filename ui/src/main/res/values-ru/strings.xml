@@ -289,4 +289,5 @@
     <string name="obfuscator_import_merged">Код 1 из 2 (WireGuard): объединён с запомненным кодом wg-obfuscator</string>
     <string name="obfuscator_import_scan_second">Код 1 из 2 (WireGuard). Сохраните туннель, затем отсканируйте код 2 из 2 (wg-obfuscator)</string>
     <string name="obfuscator_import_already">Этот код WireGuard уже импортирован как «%s». Закройте его рукой, чтобы камера видела только код 2 из 2 (wg-obfuscator)</string>
+    <string name="qr_not_a_config">Отсканированный код — не конфиг туннеля. Отсканируйте ещё раз, поднеся камеру ближе</string>
 </resources>
