@@ -283,4 +283,9 @@
     <string name="bad_config_explanation_obfuscator_key">: 1–255 characters without # and =. AmneziaWG obfuscation (Jc, S1–S4, H1–H4, I1–I5) must be off when wg-obfuscator is used</string>
     <string name="bad_config_explanation_obfuscator_masking">: NONE, STUN or AUTO</string>
     <string name="bad_config_explanation_obfuscator_max_dummy">: a number from 0 to 1024</string>
+    <string name="obfuscator_import_applied">wg-obfuscator settings added to “%s”</string>
+    <string name="obfuscator_import_pending">wg-obfuscator config saved. Now scan the WireGuard QR code</string>
+    <string name="obfuscator_import_ambiguous">%d tunnels use the local obfuscator. Delete the extra ones or set the obfuscator key in the editor</string>
+    <string name="obfuscator_import_merged">wg-obfuscator settings from the previous QR code were added</string>
+    <string name="obfuscator_import_scan_second">This tunnel needs a wg-obfuscator config: scan the second QR code after saving</string>
 </resources>

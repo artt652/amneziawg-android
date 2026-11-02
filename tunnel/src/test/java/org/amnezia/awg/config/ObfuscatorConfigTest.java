@@ -141,4 +141,40 @@ public class ObfuscatorConfigTest {
             assertEquals(BadConfigException.Reason.MISSING_SECTION, e.getReason());
         }
     }
+
+    // Same shape as the two QR codes of WireGuard Obfuscator Easy (keys replaced).
+    private static final String EASY_WG = "[Interface]\n"
+            + "PrivateKey = TFlmmEUC7V7VtiDYLKsbP5rySTKLIZq1yn8lMqK83wo=\n"
+            + "Address = 10.6.13.4/32\n\n"
+            + "[Peer]\n"
+            + "PublicKey = vBN7qyUTb5lJtWYJ8LhbPio1Z4RcyBPGnqFBGn6O6Qg=\n"
+            + "AllowedIPs = 0.0.0.0/2, 64.0.0.0/4, 80.0.0.0/5, 91.245.226.60/32, 91.245.226.62/31, 128.0.0.0/1\n"
+            + "Endpoint = 127.0.0.1:13255\n"
+            + "PersistentKeepalive = 25\n";
+    private static final String EASY_OBFS = "[main]\n"
+            + "source-lport = 13255\n"
+            + "target = 91.245.226.61:17379\n"
+            + "key = jnD1j4zRQjv9Unsh7xZfZVTZUHEMO0olJAMqUfpLwIKpSnB4O1RssWAgnMDxlFl6\n"
+            + "masking = STUN\n"
+            + "verbose = INFO\n";
+
+    @Test
+    public void easyTwoQrCodes() throws Exception {
+        assertEquals(null, Config.parseStandaloneObfuscator(EASY_WG));
+        final java.util.Map<String, String> obfs = Config.parseStandaloneObfuscator(EASY_OBFS);
+        assertEquals("13255", obfs.get("source-lport"));
+        assertEquals("91.245.226.61:17379", obfs.get("target"));
+
+        final Config wg = parse(EASY_WG);
+        assertTrue(Config.pointsAtLocalObfuscator(wg, "13255"));
+        assertFalse(Config.pointsAtLocalObfuscator(wg, "9999"));
+
+        // What the app does after the second QR code: append it to the saved tunnel.
+        final Config merged = parse(wg.toAwgQuickString() + "\n" + EASY_OBFS);
+        assertEquals("jnD1j4zRQjv9Unsh7xZfZVTZUHEMO0olJAMqUfpLwIKpSnB4O1RssWAgnMDxlFl6",
+                merged.getInterface().getObfuscatorKey().get());
+        assertEquals("STUN", merged.getInterface().getObfuscatorMasking().get());
+        assertEquals("91.245.226.61:17379", merged.getPeers().get(0).getEndpoint().get().toString());
+        assertFalse(Config.pointsAtLocalObfuscator(merged, null));
+    }
 }

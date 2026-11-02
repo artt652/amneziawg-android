@@ -283,4 +283,9 @@
     <string name="bad_config_explanation_obfuscator_key">: 1–255 символов без # и =. Обфускация AmneziaWG (Jc, S1–S4, H1–H4, I1–I5) должна быть выключена, когда используется wg-obfuscator</string>
     <string name="bad_config_explanation_obfuscator_masking">: NONE, STUN или AUTO</string>
     <string name="bad_config_explanation_obfuscator_max_dummy">: число от 0 до 1024</string>
+    <string name="obfuscator_import_applied">Настройки wg-obfuscator добавлены в «%s»</string>
+    <string name="obfuscator_import_pending">Конфиг wg-obfuscator сохранён. Теперь отсканируйте QR-код WireGuard</string>
+    <string name="obfuscator_import_ambiguous">Локальный обфускатор используют %d туннеля. Удалите лишние или задайте ключ обфускатора в редакторе</string>
+    <string name="obfuscator_import_merged">Добавлены настройки wg-obfuscator из предыдущего QR-кода</string>
+    <string name="obfuscator_import_scan_second">Туннелю нужен конфиг wg-obfuscator: после сохранения отсканируйте второй QR-код</string>
 </resources>

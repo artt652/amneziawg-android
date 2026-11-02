@@ -197,6 +197,53 @@ public final class Config {
         }
     }
 
+    /**
+     * Recognizes a standalone wg-obfuscator client config, as WireGuard Obfuscator Easy shows it in
+     * its second QR code: a single section such as [main] with target, key, masking, and no
+     * [Interface] or [Peer]. Returns its settings, or {@code null} for anything else.
+     */
+    @Nullable
+    public static Map<String, String> parseStandaloneObfuscator(final String text) {
+        final List<String> lines = new ArrayList<>();
+        boolean inSection = false;
+        for (String line : text.split("\\r?\\n")) {
+            final int commentIndex = line.indexOf('#');
+            if (commentIndex != -1)
+                line = line.substring(0, commentIndex);
+            line = line.trim();
+            if (line.isEmpty())
+                continue;
+            if (line.startsWith("[")) {
+                if (inSection || "[Interface]".equalsIgnoreCase(line) || "[Peer]".equalsIgnoreCase(line)
+                        || !line.endsWith("]"))
+                    return null;
+                inSection = true;
+            } else if (inSection) {
+                lines.add(line);
+            } else {
+                return null;
+            }
+        }
+        return inSection ? parseObfuscatorSection(lines) : null;
+    }
+
+    /**
+     * True when a peer of the config sends to a local obfuscator (127.0.0.1 or localhost), on the
+     * given port if it is not {@code null}.
+     */
+    public static boolean pointsAtLocalObfuscator(final Config config, @Nullable final String port) {
+        for (final Peer peer : config.getPeers()) {
+            if (!peer.getEndpoint().isPresent())
+                continue;
+            final InetEndpoint ep = peer.getEndpoint().get();
+            final String host = ep.getHost();
+            final boolean loopback = host.equals("127.0.0.1") || host.equalsIgnoreCase("localhost");
+            if (loopback && (port == null || String.valueOf(ep.getPort()).equals(port.trim())))
+                return true;
+        }
+        return false;
+    }
+
     /** True for "Endpoint = 127.0.0.1:port" (or localhost), optionally for a given port. */
     private static boolean isLoopbackEndpoint(final String line, @Nullable final String port) {
         final int eq = line.indexOf('=');

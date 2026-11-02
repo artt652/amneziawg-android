@@ -110,15 +110,80 @@ object TunnelImporter {
         }
     }
 
-    fun importTunnel(parentFragmentManager: FragmentManager, configText: String, messageCallback: (CharSequence) -> Unit) {
+    // wg-obfuscator config scanned before its WireGuard config (two QR codes from
+    // WireGuard Obfuscator Easy): kept for a while and merged into the next import.
+    private var pendingObfuscator: String? = null
+    private var pendingObfuscatorTime = 0L
+    private const val PENDING_OBFUSCATOR_TTL_MS = 15 * 60 * 1000L
+
+    suspend fun importTunnel(parentFragmentManager: FragmentManager, configText: String, messageCallback: (CharSequence) -> Unit) {
+        val context = Application.get().applicationContext
         try {
+            // Second QR of WireGuard Obfuscator Easy: only the wg-obfuscator settings.
+            val obfuscator = Config.parseStandaloneObfuscator(configText)
+            if (obfuscator != null) {
+                applyObfuscatorConfig(configText, obfuscator, messageCallback)
+                return
+            }
+
             // Ensure the config text is parseable before proceeding…
-            Config.parse(ByteArrayInputStream(configText.toByteArray(StandardCharsets.UTF_8)))
+            val config = Config.parse(ByteArrayInputStream(configText.toByteArray(StandardCharsets.UTF_8)))
+
+            var text = configText
+            val pending = pendingObfuscator
+            val pendingPort = pending?.let { Config.parseStandaloneObfuscator(it)?.get("source-lport") }
+            if (pending != null && System.currentTimeMillis() - pendingObfuscatorTime < PENDING_OBFUSCATOR_TTL_MS &&
+                Config.pointsAtLocalObfuscator(config, pendingPort)) {
+                text = configText + "\n" + pending
+                Config.parse(ByteArrayInputStream(text.toByteArray(StandardCharsets.UTF_8)))
+                pendingObfuscator = null
+                messageCallback(context.getString(R.string.obfuscator_import_merged))
+            } else if (Config.pointsAtLocalObfuscator(config, null) && !config.`interface`.obfuscatorKey.isPresent) {
+                messageCallback(context.getString(R.string.obfuscator_import_scan_second))
+            }
 
             // Config text is valid, now create the tunnel…
-            ConfigNamingDialogFragment.newInstance(configText).show(parentFragmentManager, null)
+            ConfigNamingDialogFragment.newInstance(text).show(parentFragmentManager, null)
         } catch (e: Throwable) {
             onTunnelImportFinished(emptyList(), listOf<Throwable>(e), messageCallback)
+        }
+    }
+
+    /**
+     * Folds a standalone wg-obfuscator config into the tunnel that sends to the local obfuscator
+     * port, or keeps it until that tunnel is imported.
+     */
+    private suspend fun applyObfuscatorConfig(text: String, obfuscator: Map<String, String>, messageCallback: (CharSequence) -> Unit) {
+        val context = Application.get().applicationContext
+        val port = obfuscator["source-lport"]
+        val candidates = Application.getTunnelManager().getTunnels().filter { tunnel ->
+            try {
+                Config.pointsAtLocalObfuscator(tunnel.getConfigAsync(), port)
+            } catch (e: Throwable) {
+                false
+            }
+        }
+        when (candidates.size) {
+            1 -> {
+                val tunnel = candidates[0]
+                val merged = withContext(Dispatchers.IO) {
+                    val combined = tunnel.getConfigAsync().toAwgQuickString() + "\n" + text
+                    Config.parse(ByteArrayInputStream(combined.toByteArray(StandardCharsets.UTF_8)))
+                }
+                tunnel.setConfigAsync(merged)
+                pendingObfuscator = null
+                messageCallback(context.getString(R.string.obfuscator_import_applied, tunnel.name))
+            }
+            0 -> {
+                pendingObfuscator = text
+                pendingObfuscatorTime = System.currentTimeMillis()
+                messageCallback(context.getString(R.string.obfuscator_import_pending))
+            }
+            else -> {
+                pendingObfuscator = text
+                pendingObfuscatorTime = System.currentTimeMillis()
+                messageCallback(context.getString(R.string.obfuscator_import_ambiguous, candidates.size))
+            }
         }
     }
 
