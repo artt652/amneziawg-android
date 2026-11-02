@@ -289,4 +289,5 @@
     <string name="obfuscator_import_merged">Code 1 of 2 (WireGuard): combined with the remembered wg-obfuscator code</string>
     <string name="obfuscator_import_scan_second">Code 1 of 2 (WireGuard). Save the tunnel, then scan code 2 of 2 (wg-obfuscator)</string>
     <string name="obfuscator_import_already">This WireGuard code is already imported as “%s”. Cover it with your hand so the camera sees only code 2 of 2 (wg-obfuscator)</string>
+    <string name="qr_not_a_config">The scanned code is not a tunnel config. Scan again, holding the camera closer</string>
 </resources>

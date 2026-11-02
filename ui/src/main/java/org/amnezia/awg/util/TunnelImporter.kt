@@ -122,6 +122,11 @@ object TunnelImporter {
         Log.i(TAG, "QR import: ${configText.length} chars, starts with " +
                 configText.take(4).map { "U+%04X".format(it.code) } +
                 ", headers " + configText.lines().map { it.trim() }.filter { it.contains('[') })
+        // Not a config at all (e.g. a barcode misread): ask to scan again instead of a parse error.
+        if (!configText.contains('[') || !configText.contains('=')) {
+            messageCallback(context.getString(R.string.qr_not_a_config))
+            return
+        }
         try {
             // Second QR of WireGuard Obfuscator Easy: only the wg-obfuscator settings.
             val obfuscator = Config.parseStandaloneObfuscator(configText)
