@@ -15,10 +15,16 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import androidx.annotation.Nullable;
 
@@ -63,10 +69,12 @@ public final class Config {
     public static Config parse(final BufferedReader reader)
             throws IOException, BadConfigException {
         final Builder builder = new Builder();
-        final Collection<String> interfaceLines = new ArrayList<>();
-        final Collection<String> peerLines = new ArrayList<>();
-        boolean inInterfaceSection = false;
-        boolean inPeerSection = false;
+        final List<String> interfaceLines = new ArrayList<>();
+        final List<List<String>> peerSections = new ArrayList<>();
+        // Sections of a wg-obfuscator client config ([main] etc.) pasted into the same file.
+        final List<String> obfsNames = new ArrayList<>();
+        final List<List<String>> obfsSections = new ArrayList<>();
+        @Nullable List<String> current = null;
         boolean seenInterfaceSection = false;
         @Nullable String line;
         while ((line = reader.readLine()) != null) {
@@ -77,39 +85,130 @@ public final class Config {
             if (line.isEmpty())
                 continue;
             if (line.startsWith("[")) {
-                // Consume all [Peer] lines read so far.
-                if (inPeerSection) {
-                    builder.parsePeer(peerLines);
-                    peerLines.clear();
-                }
                 if ("[Interface]".equalsIgnoreCase(line)) {
-                    inInterfaceSection = true;
-                    inPeerSection = false;
+                    current = interfaceLines;
                     seenInterfaceSection = true;
                 } else if ("[Peer]".equalsIgnoreCase(line)) {
-                    inInterfaceSection = false;
-                    inPeerSection = true;
+                    current = new ArrayList<>();
+                    peerSections.add(current);
+                } else if (line.endsWith("]") && line.length() > 2) {
+                    current = new ArrayList<>();
+                    obfsNames.add(line);
+                    obfsSections.add(current);
                 } else {
                     throw new BadConfigException(Section.CONFIG, Location.TOP_LEVEL,
                             Reason.UNKNOWN_SECTION, line);
                 }
-            } else if (inInterfaceSection) {
-                interfaceLines.add(line);
-            } else if (inPeerSection) {
-                peerLines.add(line);
+            } else if (current != null) {
+                current.add(line);
             } else {
                 throw new BadConfigException(Section.CONFIG, Location.TOP_LEVEL,
                         Reason.UNKNOWN_SECTION, line);
             }
         }
-        if (inPeerSection)
-            builder.parsePeer(peerLines);
+        // Any extra section must look like wg-obfuscator, otherwise keep the old error.
+        final List<Map<String, String>> obfsConfigs = new ArrayList<>();
+        for (int i = 0; i < obfsSections.size(); i++) {
+            final Map<String, String> m = parseObfuscatorSection(obfsSections.get(i));
+            if (m == null)
+                throw new BadConfigException(Section.CONFIG, Location.TOP_LEVEL,
+                        Reason.UNKNOWN_SECTION, obfsNames.get(i));
+            obfsConfigs.add(m);
+        }
         if (!seenInterfaceSection)
             throw new BadConfigException(Section.CONFIG, Location.TOP_LEVEL,
                     Reason.MISSING_SECTION, null);
+        if (!obfsConfigs.isEmpty())
+            applyObfuscator(obfsConfigs, interfaceLines, peerSections);
+        for (final List<String> peer : peerSections)
+            builder.parsePeer(peer);
         // Combine all [Interface] sections in the file.
         builder.parseInterface(interfaceLines);
         return builder.build();
+    }
+
+    private static final Set<String> OBFUSCATOR_KEYS = new HashSet<>(Arrays.asList(
+            "source-if", "source", "source-lport", "target-if", "target", "target-lport", "key",
+            "masking", "static-bindings", "max-clients", "idle-timeout", "in-timeout", "max-dummy",
+            "fwmark", "allow-clean", "verbose", "log-file", "log-timestamps", "resolve-interval"));
+
+    /**
+     * Reads a wg-obfuscator config section. Returns {@code null} when the section has keys that
+     * wg-obfuscator does not know, or lacks the target and key it needs.
+     */
+    @Nullable
+    private static Map<String, String> parseObfuscatorSection(final List<String> lines) {
+        final Map<String, String> m = new HashMap<>();
+        for (final String l : lines) {
+            final int eq = l.indexOf('=');
+            if (eq < 0)
+                return null;
+            final String k = l.substring(0, eq).trim().toLowerCase(Locale.ROOT);
+            if (!OBFUSCATOR_KEYS.contains(k))
+                return null;
+            m.put(k, l.substring(eq + 1).trim());
+        }
+        return m.containsKey("target") && m.containsKey("key") ? m : null;
+    }
+
+    private static boolean hasKey(final List<String> lines, final String key) {
+        for (final String l : lines) {
+            final int eq = l.indexOf('=');
+            if (eq > 0 && l.substring(0, eq).trim().equalsIgnoreCase(key))
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * Folds a wg-obfuscator client config into the tunnel: its key, masking and max-dummy become
+     * the Obfuscator* attributes, and a peer endpoint pointing at the local obfuscator
+     * (127.0.0.1:source-lport) is replaced by the obfuscator server from "target".
+     */
+    private static void applyObfuscator(final List<Map<String, String>> obfs,
+                                        final List<String> interfaceLines,
+                                        final List<List<String>> peerSections) {
+        Map<String, String> chosen = obfs.get(0);
+        for (final Map<String, String> m : obfs) {
+            final String port = m.get("source-lport");
+            if (port == null)
+                continue;
+            for (final List<String> peer : peerSections)
+                for (final String l : peer)
+                    if (isLoopbackEndpoint(l, port))
+                        chosen = m;
+        }
+        if (!hasKey(interfaceLines, "ObfuscatorKey")) {
+            interfaceLines.add("ObfuscatorKey = " + chosen.get("key"));
+            final String masking = chosen.get("masking");
+            if (masking != null && !hasKey(interfaceLines, "ObfuscatorMasking"))
+                interfaceLines.add("ObfuscatorMasking = " + masking);
+            final String maxDummy = chosen.get("max-dummy");
+            if (maxDummy != null && !hasKey(interfaceLines, "ObfuscatorMaxDummy"))
+                interfaceLines.add("ObfuscatorMaxDummy = " + maxDummy);
+        }
+        final String port = chosen.get("source-lport");
+        for (final List<String> peer : peerSections) {
+            for (int i = 0; i < peer.size(); i++) {
+                final String l = peer.get(i);
+                if (port == null ? isLoopbackEndpoint(l, null) : isLoopbackEndpoint(l, port))
+                    peer.set(i, "Endpoint = " + chosen.get("target"));
+            }
+        }
+    }
+
+    /** True for "Endpoint = 127.0.0.1:port" (or localhost), optionally for a given port. */
+    private static boolean isLoopbackEndpoint(final String line, @Nullable final String port) {
+        final int eq = line.indexOf('=');
+        if (eq < 0 || !line.substring(0, eq).trim().equalsIgnoreCase("Endpoint"))
+            return false;
+        final String v = line.substring(eq + 1).trim();
+        final int colon = v.lastIndexOf(':');
+        if (colon < 0)
+            return false;
+        final String host = v.substring(0, colon);
+        final boolean loopback = host.equals("127.0.0.1") || host.equalsIgnoreCase("localhost");
+        return loopback && (port == null || v.substring(colon + 1).equals(port.trim()));
     }
 
     @Override
