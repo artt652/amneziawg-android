@@ -139,6 +139,20 @@ object TunnelImporter {
                 pendingObfuscator = null
                 messageCallback(context.getString(R.string.obfuscator_import_merged))
             } else if (Config.pointsAtLocalObfuscator(config, null) && !config.`interface`.obfuscatorKey.isPresent) {
+                // Both QR codes are usually on screen at once and the camera keeps picking the
+                // first one: do not create a duplicate, ask to aim at the second code instead.
+                val privateKey = config.`interface`.keyPair.privateKey.toBase64()
+                val existing = Application.getTunnelManager().getTunnels().firstOrNull { tunnel ->
+                    try {
+                        tunnel.getConfigAsync().`interface`.keyPair.privateKey.toBase64() == privateKey
+                    } catch (e: Throwable) {
+                        false
+                    }
+                }
+                if (existing != null) {
+                    messageCallback(context.getString(R.string.obfuscator_import_already, existing.name))
+                    return
+                }
                 messageCallback(context.getString(R.string.obfuscator_import_scan_second))
             }
 
