@@ -78,6 +78,7 @@ public final class Config {
         boolean seenInterfaceSection = false;
         @Nullable String line;
         while ((line = reader.readLine()) != null) {
+            line = normalizeLine(line);
             final int commentIndex = line.indexOf('#');
             if (commentIndex != -1)
                 line = line.substring(0, commentIndex);
@@ -125,6 +126,28 @@ public final class Config {
         // Combine all [Interface] sections in the file.
         builder.parseInterface(interfaceLines);
         return builder.build();
+    }
+
+    /**
+     * Removes characters that QR scanners and copy-paste sometimes add and that are invisible to
+     * the user: BOM, zero-width spaces and joiners, word joiner; turns non-breaking spaces into
+     * plain spaces.
+     */
+    static String normalizeLine(final String line) {
+        final StringBuilder sb = new StringBuilder(line.length());
+        for (int i = 0; i < line.length(); i++) {
+            final char ch = line.charAt(i);
+            switch (ch) {
+                case '\uFEFF': case '\u200B': case '\u200C': case '\u200D': case '\u2060':
+                    break;
+                case '\u00A0': case '\u2007': case '\u202F':
+                    sb.append(' ');
+                    break;
+                default:
+                    sb.append(ch);
+            }
+        }
+        return sb.toString();
     }
 
     private static final Set<String> OBFUSCATOR_KEYS = new HashSet<>(Arrays.asList(
@@ -206,7 +229,8 @@ public final class Config {
     public static Map<String, String> parseStandaloneObfuscator(final String text) {
         final List<String> lines = new ArrayList<>();
         boolean inSection = false;
-        for (String line : text.split("\\r?\\n")) {
+        for (String line : text.split("\\r\\n|\\r|\\n")) {
+            line = normalizeLine(line);
             final int commentIndex = line.indexOf('#');
             if (commentIndex != -1)
                 line = line.substring(0, commentIndex);

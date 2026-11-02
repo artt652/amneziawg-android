@@ -77,7 +77,7 @@
     <string name="bad_config_reason_missing_section">Missing section</string>
     <string name="bad_config_reason_syntax_error">Syntax error</string>
     <string name="bad_config_reason_unknown_attribute">Unknown attribute</string>
-    <string name="bad_config_reason_unknown_section">Unknown section</string>
+    <string name="bad_config_reason_unknown_section">Unknown section “%s”</string>
     <string name="bad_config_reason_value_out_of_range">Value out of range</string>
     <string name="bad_extension_error">File must be .conf or .zip</string>
     <string name="error_no_qr_found">QR code not found in image</string>

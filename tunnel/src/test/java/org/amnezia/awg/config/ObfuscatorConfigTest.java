@@ -177,4 +177,12 @@ public class ObfuscatorConfigTest {
         assertEquals("91.245.226.61:17379", merged.getPeers().get(0).getEndpoint().get().toString());
         assertFalse(Config.pointsAtLocalObfuscator(merged, null));
     }
+
+    @Test
+    public void invisibleCharactersFromScanners() throws Exception {
+        final String bom = "\uFEFF" + EASY_WG.replace("Address =", "Address\u00A0=");
+        final Config c = parse(bom);
+        assertTrue(Config.pointsAtLocalObfuscator(c, "13255"));
+        assertEquals("13255", Config.parseStandaloneObfuscator("\uFEFF\u200B" + EASY_OBFS).get("source-lport"));
+    }
 }
