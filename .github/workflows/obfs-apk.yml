@@ -1,13 +1,36 @@
 name: AmneziaWG Obfs APK
 
-# Builds a signed release APK of the wg-obfuscator fork.
-# Secrets: ANDROID_KEYSTORE_BASE64 (base64 of the .jks), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS.
-# Without them a debug-signed APK is produced instead.
+# Builds the wg-obfuscator fork automatically.
+#
+#   push to wg-obfuscator  tests + APK, published as the pre-release "obfs-latest"
+#                          (versionName gets "-ci<run>")
+#   pull request           tests + APK as a workflow artifact
+#   tag v*-obfs*           tests + APK attached to a release of that tag
+#   manual run             same as a push (Actions → this workflow → Run workflow;
+#                          the workflow must be selected from the wg-obfuscator branch)
+#
+# Release signing — repository secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   base64 -w0 wgobfs-release.jks
+#   ANDROID_KEYSTORE_PASSWORD keystore and key password
+#   ANDROID_KEY_ALIAS         wgobfs
+# Without them the APK is signed with a throwaway key: it installs, but cannot
+# update an app signed with the release key.
 
 on:
   push:
+    branches: [wg-obfuscator]
     tags: ["v*-obfs*"]
+    paths-ignore: ["**.md", "COPYING"]
+  pull_request:
+    branches: [wg-obfuscator]
   workflow_dispatch:
+
+concurrency:
+  group: obfs-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
   apk:
@@ -22,10 +45,31 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tunnel/tools/libwg-go/go.mod
+          cache-dependency-path: tunnel/tools/libwg-go/go.sum
 
-      - name: Install NDK and CMake
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install NDK, CMake, build-tools
         run: sdkmanager "ndk;26.1.10909125" "cmake;3.22.1" "build-tools;36.0.0"
+
+      - name: Version
+        id: ver
+        run: |
+          base=$(sed -n 's/^amneziawgVersionName=//p' gradle.properties)
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            name=$base
+          else
+            name=$base-ci$GITHUB_RUN_NUMBER
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "Version: $name"
 
       - name: Go unit tests (obfs)
         working-directory: tunnel/tools/libwg-go
@@ -36,13 +80,14 @@ jobs:
         run: ./gradlew --no-daemon :tunnel:testReleaseUnitTest --tests '*ObfuscatorConfigTest*'
 
       - name: Build
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon -PamneziawgVersionName="${{ steps.ver.outputs.name }}" assembleRelease
 
       - name: Sign
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          APK: amneziawg-obfs-${{ steps.ver.outputs.name }}.apk
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/36.0.0"
@@ -52,22 +97,43 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > release.jks
             "$BT/apksigner" sign --ks release.jks --ks-key-alias "$KEY_ALIAS" \
               --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD \
-              --out amneziawg-obfs.apk aligned.apk
+              --out "$APK" aligned.apk
             rm -f release.jks
+            echo "SIGNED_WITH=release" >> "$GITHUB_ENV"
           else
+            echo "::warning::No signing secrets: the APK is signed with a throwaway key and cannot update the release-signed app."
             keytool -genkeypair -keystore debug.jks -alias debug -keyalg RSA -keysize 2048 \
               -validity 1000 -storepass android -keypass android -dname "CN=debug"
-            "$BT/apksigner" sign --ks debug.jks --ks-pass pass:android --out amneziawg-obfs.apk aligned.apk
+            "$BT/apksigner" sign --ks debug.jks --ks-pass pass:android --out "$APK" aligned.apk
+            echo "SIGNED_WITH=throwaway" >> "$GITHUB_ENV"
           fi
-          "$BT/apksigner" verify amneziawg-obfs.apk
+          "$BT/apksigner" verify --print-certs "$APK" | head -3
+          sha256sum "$APK" | tee "$APK.sha256"
+          echo "APK=$APK" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: amneziawg-obfs-apk
-          path: amneziawg-obfs.apk
+          path: |
+            ${{ env.APK }}
+            ${{ env.APK }}.sha256
 
-      - name: Attach to release
+      - name: Release for the tag
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: amneziawg-obfs.apk
+          files: |
+            ${{ env.APK }}
+            ${{ env.APK }}.sha256
+
+      - name: Pre-release obfs-latest
+        # Every push to the branch replaces it, so its link always gives the newest build.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/wg-obfuscator'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release delete obfs-latest --cleanup-tag --yes 2>/dev/null || true
+          gh release create obfs-latest "$APK" "$APK.sha256" --prerelease --target "$GITHUB_SHA" \
+            --title "AmneziaWG Obfs — latest build (${{ steps.ver.outputs.name }})" \
+            --notes "Automatic build of the wg-obfuscator branch, commit $GITHUB_SHA. Signed with: $SIGNED_WITH key."
